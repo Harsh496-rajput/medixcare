@@ -2,4 +2,29 @@
 'use strict';const $=id=>document.getElementById(id),states=["Scheduled","Completed","Cancelled"],mode="kanban",key="medixcare-v1";let rows=[];try{const x=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(x))rows=x.filter(r=>r&&Array.isArray(r.fields)&&r.fields.length===3&&r.fields.every(v=>typeof v==='string')&&states.includes(r.status))}catch{}function save(){try{localStorage.setItem(key,JSON.stringify(rows));$('message').textContent='Saved locally.'}catch{$('message').textContent='Storage unavailable; export to keep your data.'}}function el(tag,text){const x=document.createElement(tag);x.textContent=text;return x}function stat(label,value){const a=document.createElement('article');a.append(el('small',label),el('strong',value));return a}function render(){const q=$('search').value.toLowerCase();$('stats').replaceChildren(stat('Total records',rows.length));if(mode==='finance'){const sum=t=>rows.filter(r=>r.status===t).reduce((a,r)=>a+Number(r.fields[1]),0);$('stats').append(stat('Income',sum('Income').toFixed(2)),stat('Expenses',sum('Expense').toFixed(2)),stat('Balance',(sum('Income')-sum('Expense')).toFixed(2)))}else if(mode==='inventory'){$('stats').append(stat('Stock units',rows.reduce((a,r)=>a+Number(r.fields[1]),0)),stat('Inventory value',rows.reduce((a,r)=>a+Number(r.fields[1])*Number(r.fields[2]),0).toFixed(2)))}else if(mode==='travel'){$('stats').append(stat('Estimated total',rows.reduce((a,r)=>a+Number(r.fields[1]),0).toFixed(2)))}else{states.forEach(t=>$('stats').append(stat(t,rows.filter(r=>r.status===t).length)))}$('board').replaceChildren();states.forEach(t=>{const a=document.createElement('article');a.append(el('h2',t));const matching=rows.filter(r=>r.status===t&&r.fields.join(' ').toLowerCase().includes(q));
   // datetime-local values are sortable without a UTC conversion.
   matching.sort((left, right) => left.fields[1].localeCompare(right.fields[1]));
-  if(!matching.length)a.append(el('p','No appointments to show.'));matching.forEach(r=>{const d=document.createElement('div');d.className='item';d.append(el('strong',r.fields[0]),el('p',r.fields[1].replace('T',' ')+' · '+r.fields[2]));const sel=document.createElement('select');sel.setAttribute('aria-label','Move '+r.fields[0]);states.forEach(v=>{const o=el('option',v);o.value=v;sel.append(o)});sel.value=r.status;sel.onchange=()=>{r.status=sel.value;save();render()};const b=el('button','Delete');b.onclick=()=>{if(confirm('Delete this record?')){rows=rows.filter(x=>x!==r);save();render()}};d.append(sel,b);a.append(d)});$('board').append(a)})} $('form').onsubmit=e=>{e.preventDefault();const fields=[0,1,2].map(i=>$('f'+i).value.trim());if(fields.some(x=>!x)){$('message').textContent='Please complete all fields.';return;}rows.push({fields,status:$('status').value});save();e.target.reset();render()};$('search').oninput=render;$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=key+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();</script></body></html>
+  if(!matching.length)a.append(el('p','No appointments to show.'));matching.forEach(r=>{const d=document.createElement('div');d.className='item';d.append(el('strong',r.fields[0]),el('p',r.fields[1].replace('T',' ')+' · '+r.fields[2]));const sel=document.createElement('select');sel.setAttribute('aria-label','Move '+r.fields[0]);states.forEach(v=>{const o=el('option',v);o.value=v;sel.append(o)});sel.value=r.status;sel.onchange=()=>{r.status=sel.value;save();render()};const b=el('button','Delete');b.onclick=()=>{if(confirm('Delete this record?')){rows=rows.filter(x=>x!==r);save();render()}};
+  const edit = el('button', 'Reschedule');
+  edit.setAttribute('aria-label', 'Reschedule for ' + r.fields[0]);
+  if (r.status !== 'Scheduled') edit.hidden = true;
+  edit.onclick = () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    input.type = 'datetime-local';
+    input.required = true;
+    input.max = '9999-12-31T23:59';
+    input.value = r.fields[1];
+    input.setAttribute('aria-label', 'New appointment time');
+    const cancel = el('button', 'Cancel');
+    cancel.type = 'button';
+    cancel.onclick = () => { form.replaceWith(edit); edit.focus(); };
+    form.onsubmit = event => {
+      event.preventDefault();
+      r.fields[1] = input.value;
+      save();
+      render();
+    };
+    form.append(input, el('button', 'Save'), cancel);
+    edit.replaceWith(form);
+    input.focus();
+  };
+  d.append(sel, edit, b);a.append(d)});$('board').append(a)})} $('form').onsubmit=e=>{e.preventDefault();const fields=[0,1,2].map(i=>$('f'+i).value.trim());if(fields.some(x=>!x)){$('message').textContent='Please complete all fields.';return;}rows.push({fields,status:$('status').value});save();e.target.reset();render()};$('search').oninput=render;$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download=key+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};render();</script></body></html>

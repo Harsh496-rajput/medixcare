@@ -72,3 +72,16 @@ def test_display_order_does_not_reorder_saved_appointments(page):
     rows = json.loads(export.value.path().read_text(encoding="utf-8"))
     assert [r["fields"][0] for r in rows] == ["Second", "First"]
     assert rows[1]["fields"][1] == "2027-04-01T09:20"
+
+
+def test_reschedule_resorts_only_scheduled_entries(page):
+    add(page, "A", "2027-05-02T11:00", "Demo", "Scheduled")
+    add(page, "B", "2027-05-03T09:00", "Demo", "Scheduled")
+    page.get_by_role("button", name="Reschedule for B").click()
+    page.fill(".item input", "2027-05-01T09:30")
+    page.click(".item form button:not([type=button])")
+    page.reload()
+    assert read(page, ".item strong") == ["B", "A"]
+    page.locator(".item select").first.select_option("Completed")
+    assert page.get_by_role("button", name="Reschedule for B").count() == 0
+    assert page.get_by_role("button", name="Reschedule for A").count() == 1
